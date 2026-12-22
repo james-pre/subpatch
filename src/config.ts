@@ -1,6 +1,6 @@
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { findPackageJSON } from 'node:module';
-import { basename, join } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import type { PatchInit } from './api.js';
 
 /**
@@ -26,6 +26,21 @@ export function findPackage(specifier: string, ...bases: string[]): string | und
 			// Not resolvable from this base; try the next one.
 		}
 	}
+}
+
+/**
+ * Resolve the `package.json` of each copy of a dependency that should be patched.
+ * A dependent linked from outside of the root directory can have its own copy, in which case the root's is included too.
+ */
+export function findTargets(specifier: string, sourcePath: string, rootDir: string): string[] {
+	const root = join(rootDir, 'package.json');
+	const path = findPackage(specifier, sourcePath, root);
+	if (!path) return [];
+
+	const isLinked = relative(realpathSync(rootDir), realpathSync(sourcePath)).startsWith('..');
+	const rootPath = isLinked && findPackage(specifier, root);
+	if (!rootPath || realpathSync(rootPath) == realpathSync(path)) return [path];
+	return [path, rootPath];
 }
 
 export type PackageJsonPatch = string | PatchInit | (string | PatchInit)[];

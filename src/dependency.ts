@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { satisfies as satisfiesSemver } from 'semver';
 import type { PackageInfo, Patch, PatchedPackageInfo } from './api.js';
-import { findPackage, parsePatchInit, resolvePackage, type PackageJsonPatch } from './config.js';
+import { findTargets, parsePatchInit, resolvePackage, type PackageJsonPatch } from './config.js';
 import * as io from './io.js';
 
 /** Subpatch configuration in package.json */
@@ -58,14 +58,12 @@ export function parseDependency(
 	const patches: Patch[] = [],
 		targets: PatchedPackageInfo[] = [];
 	for (const [name, patchesInit] of Object.entries(_patches)) {
-		const targetPath = findPackage(name, sourcePath, join(rootDir, 'package.json')) || '',
-			dir = dirname(targetPath);
-
-		const target: PackageInfo = { name, dir };
+		const targetPaths = findTargets(name, sourcePath, rootDir);
 
 		const patchConfigs = parsePatchInit(patchesInit);
 
-		if (!targetPath) {
+		if (!targetPaths.length) {
+			const target: PackageInfo = { name, dir: '' };
 			if (patchConfigs.every(p => p.optional)) onMissing({ source, target, rootDir, usePatchedDependencies });
 			else
 				io.warn(
@@ -74,32 +72,34 @@ export function parseDependency(
 			continue;
 		}
 
-		const { version } = JSON.parse(readFileSync(targetPath, 'utf8'));
-		target.version = version;
+		for (const targetPath of targetPaths) {
+			const { version } = JSON.parse(readFileSync(targetPath, 'utf8'));
+			const target: PackageInfo = { name, dir: dirname(targetPath), version };
 
-		const targetPatches: Patch[] = [];
+			const targetPatches: Patch[] = [];
 
-		for (const patchConfig of patchConfigs) {
-			const path = patchesDir ? join(patchesDir, patchConfig.path) : patchConfig.path;
-			if (patchConfig.version && !satisfiesSemver(version, patchConfig.version)) {
-				io.error(`Skipping patch ${path} because it is not compatible with ${name} v${version}`);
-				continue;
+			for (const patchConfig of patchConfigs) {
+				const path = patchesDir ? join(patchesDir, patchConfig.path) : patchConfig.path;
+				if (patchConfig.version && !satisfiesSemver(version, patchConfig.version)) {
+					io.error(`Skipping patch ${path} because it is not compatible with ${name} v${version}`);
+					continue;
+				}
+
+				const patch = {
+					...patchConfig,
+					source,
+					target,
+					rootDir,
+					path,
+					usePatchedDependencies,
+				};
+
+				patches.push(patch);
+				targetPatches.push(patch);
 			}
 
-			const patch = {
-				...patchConfig,
-				source,
-				target,
-				rootDir,
-				path,
-				usePatchedDependencies,
-			};
-
-			patches.push(patch);
-			targetPatches.push(patch);
+			targets.push({ ...target, patches: targetPatches });
 		}
-
-		targets.push({ ...target, patches: targetPatches });
 	}
 
 	return { ...source, targets, patches, patchesDir };
