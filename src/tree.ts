@@ -99,8 +99,10 @@ export function* formatDependencyTree(tree: DependencyTree, _patchesDir?: string
 
 		yield styleText('dim', branch) + formatPackage(target);
 		for (const patch of target.patches) {
-			yield styleText('dim', indent + (patch === target.patches[0] ? branch : indent)) +
-				formatPatch(patch, _patchesDir);
+			yield (
+				styleText('dim', indent + (patch === target.patches[0] ? branch : indent)) +
+				formatPatch(patch, _patchesDir)
+			);
 		}
 	}
 }
