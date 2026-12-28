@@ -54,7 +54,7 @@
 		"arrowParens": "avoid"
 	},
 	"dependencies": {
-		"diff": "^9.0.0",
+		"diff": "^10.0.1",
 		"semver": "^7.8.5"
 	}
 }
