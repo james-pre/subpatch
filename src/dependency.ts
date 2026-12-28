@@ -23,7 +23,7 @@ export interface Dependency extends PackageInfo {
 	[k: string]: unknown;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+// oxlint-disable-next-line typescript/no-empty-object-type
 export interface DependencyCallbackInfo extends Omit<Patch, 'path' | 'targetVersion'> {}
 
 export interface DependencyCallback {
